@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Absensi Shalat</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --hijau: #0f766e; --hijau-tua: #115e59; --bg: #f1f5f9; --kartu: #ffffff;
+      --teks: #0f172a; --abu: #64748b; --garis: #e2e8f0;
+      --ok: #16a34a; --warn: #d97706; --err: #dc2626;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--teks);
+    }
+    header {
+      background: linear-gradient(135deg, var(--hijau), var(--hijau-tua));
+      color: #fff; padding: 14px 16px; text-align: center;
+    }
+    header h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    #jam { font-size: 26px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    #tanggal { font-size: 13px; opacity: .85; }
+    main { max-width: 520px; margin: 0 auto; padding: 12px; }
+    .kartu {
+      background: var(--kartu); border-radius: 14px; padding: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 12px;
+    }
+    .label { font-size: 12px; font-weight: 600; color: var(--abu); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px; }
+    .mode { display: flex; gap: 8px; margin-bottom: 10px; }
+    .mode button {
+      flex: 1; padding: 10px; border: 1px solid var(--garis); background: #fff;
+      border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--abu);
+    }
+    .mode button.aktif { background: var(--hijau); color: #fff; border-color: var(--hijau); }
+    .waktu-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .waktu-grid button {
+      padding: 10px 0; border: 1px solid var(--garis); background: #fff; border-radius: 10px;
+      font-size: 13px; font-weight: 600; color: var(--teks);
+    }
+    .waktu-grid button.aktif { background: #ccfbf1; border-color: var(--hijau); color: var(--hijau-tua); }
+    .waktu-grid button:disabled { opacity: .6; }
+    #info-waktu { margin-top: 10px; font-size: 14px; text-align: center; }
+    #info-waktu b { color: var(--hijau-tua); }
+
+    #wadah-kamera { position: relative; border-radius: 12px; overflow: hidden; background: #0f172a; min-height: 260px; }
+    #reader { width: 100%; }
+    #reader video { border-radius: 12px; }
+    #placeholder {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      color: #94a3b8; font-size: 14px; text-align: center; padding: 20px; pointer-events: none;
+    }
+    .tombol-kamera { display: flex; gap: 8px; margin-top: 10px; }
+    .btn {
+      flex: 1; padding: 13px; border: 0; border-radius: 10px; font-size: 15px; font-weight: 700;
+      background: var(--hijau); color: #fff;
+    }
+    .btn.sekunder { background: #e2e8f0; color: var(--teks); }
+    .btn:disabled { opacity: .5; }
+
+    .manual { display: flex; gap: 8px; }
+    .manual input {
+      flex: 1; padding: 12px; border: 1px solid var(--garis); border-radius: 10px; font-size: 16px; min-width: 0;
+    }
+    .manual .btn { flex: 0 0 auto; padding: 12px 18px; }
+
+    #hasil {
+      border-radius: 14px; padding: 16px; text-align: center; margin-bottom: 12px;
+      display: none; color: #fff; animation: muncul .25s ease;
+    }
+    #hasil.success { background: var(--ok); }
+    #hasil.duplicate { background: var(--warn); }
+    #hasil.notfound, #hasil.error { background: var(--err); }
+    #hasil .ikon { font-size: 36px; line-height: 1; }
+    #hasil .judul { font-size: 20px; font-weight: 800; margin-top: 6px; }
+    #hasil .nama { font-size: 22px; font-weight: 700; margin-top: 8px; word-break: break-word; }
+    #hasil .detail { font-size: 15px; opacity: .95; margin-top: 2px; }
+    @keyframes muncul { from { transform: scale(.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    .statistik { display: flex; justify-content: space-between; font-size: 13px; color: var(--abu); margin-bottom: 8px; }
+    #riwayat { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; }
+    #riwayat li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--garis); font-size: 14px; }
+    #riwayat li:last-child { border-bottom: 0; }
+    #riwayat .kiri { min-width: 0; }
+    #riwayat .kiri div:first-child { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #riwayat .kiri div:last-child { font-size: 12px; color: var(--abu); }
+    #riwayat .tag { font-size: 12px; font-weight: 700; align-self: center; }
+    .tag.success { color: var(--ok); } .tag.duplicate { color: var(--warn); } .tag.notfound, .tag.error { color: var(--err); }
+    .kosong { color: var(--abu); font-size: 14px; text-align: center; padding: 10px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Absensi Shalat Siswa</h1>
+    <div id="jam">--:--:--</div>
+    <div id="tanggal"></div>
+  </header>
+
+  <main>
+    <!-- Pilihan waktu shalat -->
+    <section class="kartu">
+      <div class="label">Waktu Shalat</div>
+      <div class="mode">
+        <button id="mode-otomatis" class="aktif" type="button">Otomatis (jam)</button>
+        <button id="mode-manual" type="button">Manual</button>
+      </div>
+      <div class="waktu-grid" id="waktu-grid">
+        <button type="button" data-w="Subuh">Subuh</button>
+        <button type="button" data-w="Dzuhur">Dzuhur</button>
+        <button type="button" data-w="Ashar">Ashar</button>
+        <button type="button" data-w="Maghrib">Maghrib</button>
+        <button type="button" data-w="Isya">Isya</button>
+      </div>
+      <div id="info-waktu">Absen untuk: <b id="waktu-terpilih">-</b></div>
+    </section>
+
+    <!-- Hasil pemindaian -->
+    <div id="hasil" role="status" aria-live="polite">
+      <div class="ikon" id="hasil-ikon"></div>
+      <div class="judul" id="hasil-judul"></div>
+      <div class="nama" id="hasil-nama"></div>
+      <div class="detail" id="hasil-detail"></div>
+    </div>
+
+    <!-- Kamera -->
+    <section class="kartu">
+      <div class="label">Pemindai Kamera</div>
+      <div id="wadah-kamera">
+        <div id="reader"></div>
+        <div id="placeholder">Tekan "Mulai Kamera" lalu arahkan ke QR Code / barcode siswa</div>
+      </div>
+      <div class="tombol-kamera">
+        <button class="btn" id="btn-mulai" type="button">Mulai Kamera</button>
+        <button class="btn sekunder" id="btn-ganti" type="button" disabled>Ganti Kamera</button>
+      </div>
+    </section>
+
+    <!-- Input manual (cadangan) -->
+    <section class="kartu">
+      <div class="label">Input NIS Manual (cadangan)</div>
+      <div class="manual">
+        <input id="input-nis" type="text" inputmode="numeric" placeholder="Ketik NIS lalu Enter" autocomplete="off">
+        <button class="btn" id="btn-kirim" type="button">Absen</button>
+      </div>
+    </section>
+
+    <!-- Riwayat sesi -->
+    <section class="kartu">
+      <div class="statistik">
+        <span>Riwayat sesi ini</span>
+        <span>Berhasil: <b id="jml-sukses">0</b></span>
+      </div>
+      <ul id="riwayat"><li class="kosong">Belum ada pemindaian.</li></ul>
+    </section>
+  </main>
+
+<script>
+  // ====== KONFIGURASI JADWAL OTOMATIS (sesuaikan dengan jadwal sekolah) ======
+  // Format: batas awal dalam menit sejak 00:00. Dicek dari atas ke bawah, ambil yang pertama cocok.
+  // Contoh: sebelum 03:30 => Isya, 03:30-06:29 => Subuh, 06:30-14:59 => Dzuhur, dst.
+  const JADWAL = [
+    { sampai: 3 * 60 + 30,  nama: 'Isya' },
+    { sampai: 6 * 60 + 30,  nama: 'Subuh' },
+    { sampai: 15 * 60,      nama: 'Dzuhur' },
+    { sampai: 17 * 60 + 30, nama: 'Ashar' },
+    { sampai: 18 * 60 + 45, nama: 'Maghrib' },
+    { sampai: 24 * 60,      nama: 'Isya' }
+  ];
+  // URL Web App hasil Deploy Apps Script (berakhiran /exec)
+  const API_URL = 'https://script.google.com/macros/s/AKfycbwn7XLi8G2Cew50rsRNUAoqHEtnLT9gS1xaEETfZctLtNH0DLPA2LA4pGNhfv0yhg9LdQ/exec';
+  const JEDA_KODE_SAMA_MS = 3000;   // abaikan kode yang sama selama 3 detik
+  const TAMPIL_HASIL_MS = 3500;     // lama kartu hasil tampil
+
+  // ====== STATE ======
+  let modeOtomatis = true;
+  let waktuManual = 'Subuh';
+  let scanner = null;
+  let kameraAktif = false;
+  let daftarKamera = [];
+  let idxKamera = 0;
+  let sedangProses = false;
+  let kodeTerakhir = '';
+  let waktuKodeTerakhir = 0;
+  let timerHasil = null;
+  let jmlSukses = 0;
+  let audioCtx = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  // ====== JAM & WAKTU SHALAT ======
+  function deteksiWaktu() {
+    const d = new Date();
+    const m = d.getHours() * 60 + d.getMinutes();
+    for (const j of JADWAL) if (m < j.sampai) return j.nama;
+    return 'Isya';
+  }
+  function waktuAktif() { return modeOtomatis ? deteksiWaktu() : waktuManual; }
+
+  function perbaruiTampilanWaktu() {
+    const w = waktuAktif();
+    $('waktu-terpilih').textContent = w;
+    document.querySelectorAll('#waktu-grid button').forEach(b => {
+      b.classList.toggle('aktif', b.dataset.w === w);
+      b.disabled = modeOtomatis;
+    });
+  }
+
+  function tickJam() {
+    const d = new Date();
+    $('jam').textContent = d.toLocaleTimeString('id-ID', { hour12: false });
+    $('tanggal').textContent = d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    if (modeOtomatis) perbaruiTampilanWaktu();
+  }
+  setInterval(tickJam, 1000);
+  tickJam();
+
+  $('mode-otomatis').onclick = () => setMode(true);
+  $('mode-manual').onclick = () => setMode(false);
+  function setMode(otomatis) {
+    modeOtomatis = otomatis;
+    if (!otomatis) waktuManual = deteksiWaktu();
+    $('mode-otomatis').classList.toggle('aktif', otomatis);
+    $('mode-manual').classList.toggle('aktif', !otomatis);
+    perbaruiTampilanWaktu();
+  }
+  document.querySelectorAll('#waktu-grid button').forEach(b => {
+    b.onclick = () => { if (!modeOtomatis) { waktuManual = b.dataset.w; perbaruiTampilanWaktu(); } };
+  });
+  perbaruiTampilanWaktu();
+
+  // ====== SUARA ======
+  function siapkanAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function nada(freq, durasi, tipe, mulai) {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = tipe || 'sine';
+    osc.frequency.value = freq;
+    const t0 = audioCtx.currentTime + (mulai || 0);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.6, t0 + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + durasi);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(t0); osc.stop(t0 + durasi + 0.02);
+  }
+  function bunyi(status) {
+    siapkanAudio();
+    if (status === 'success') { nada(1200, 0.15, 'square'); }
+    else if (status === 'duplicate') { nada(700, 0.12, 'square'); nada(700, 0.12, 'square', 0.18); }
+    else { nada(220, 0.4, 'sawtooth'); }
+    if (navigator.vibrate) navigator.vibrate(status === 'success' ? 80 : [100, 60, 100]);
+  }
+
+  // ====== TAMPILKAN HASIL ======
+  const IKON = { success: '✅', duplicate: '⚠️', notfound: '❌', error: '❌' };
+  function tampilHasil(r) {
+    const el = $('hasil');
+    el.className = r.status;
+    el.style.display = 'block';
+    $('hasil-ikon').textContent = IKON[r.status] || '❌';
+    if (r.status === 'success') {
+      $('hasil-judul').textContent = 'Absen Berhasil';
+      $('hasil-nama').textContent = r.nama;
+      $('hasil-detail').textContent = 'Kelas ' + r.kelas + ' • ' + r.waktu + ' • ' + r.jam;
+    } else if (r.status === 'duplicate') {
+      $('hasil-judul').textContent = 'Sudah Absen';
+      $('hasil-nama').textContent = r.nama;
+      $('hasil-detail').textContent = 'Kelas ' + r.kelas + ' • ' + r.waktu + ' sudah tercatat pukul ' + r.jam;
+    } else {
+      $('hasil-judul').textContent = r.status === 'notfound' ? 'Tidak Ditemukan' : 'Gagal';
+      $('hasil-nama').textContent = r.message || 'Terjadi kesalahan';
+      $('hasil-detail').textContent = '';
+    }
+    clearTimeout(timerHasil);
+    timerHasil = setTimeout(() => { el.style.display = 'none'; }, TAMPIL_HASIL_MS);
+  }
+
+  function tambahRiwayat(r, kode) {
+    const ul = $('riwayat');
+    const kosong = ul.querySelector('.kosong');
+    if (kosong) kosong.remove();
+    const label = { success: 'Hadir', duplicate: 'Sudah', notfound: 'Tdk ada', error: 'Gagal' }[r.status] || '-';
+    const li = document.createElement('li');
+    const kiri = document.createElement('div'); kiri.className = 'kiri';
+    const a = document.createElement('div');
+    const b = document.createElement('div');
+    a.textContent = r.nama ? r.nama : 'NIS ' + kode;
+    b.textContent = (r.kelas ? r.kelas + ' • ' : '') + (r.waktu || waktuAktif()) + ' • ' + new Date().toLocaleTimeString('id-ID', { hour12: false });
+    kiri.appendChild(a); kiri.appendChild(b);
+    const tag = document.createElement('div'); tag.className = 'tag ' + r.status; tag.textContent = label;
+    li.appendChild(kiri); li.appendChild(tag);
+    ul.insertBefore(li, ul.firstChild);
+    while (ul.children.length > 30) ul.removeChild(ul.lastChild);
+    if (r.status === 'success') $('jml-sukses').textContent = ++jmlSukses;
+  }
+
+  // ====== KIRIM KE SERVER ======
+  function ambilPin() {
+    let pin = '';
+    try { pin = localStorage.getItem('pin_absensi') || ''; } catch (e) {}
+    if (!pin) {
+      pin = (prompt('Masukkan PIN petugas:') || '').trim();
+      try { if (pin) localStorage.setItem('pin_absensi', pin); } catch (e) {}
+    }
+    return pin;
+  }
+  function kirimKeServer(nis, waktu) {
+    return fetch(API_URL, {
+      method: 'POST',                       // tanpa header Content-Type agar tidak kena preflight CORS
+      body: JSON.stringify({ nis: nis, waktu: waktu, kunci: ambilPin() })
+    }).then(function (res) { return res.json(); });
+  }
+  function proses(kode) {
+    kode = String(kode || '').trim();
+    if (!kode || sedangProses) return;
+    const sekarang = Date.now();
+    if (kode === kodeTerakhir && sekarang - waktuKodeTerakhir < JEDA_KODE_SAMA_MS) return;
+    kodeTerakhir = kode; waktuKodeTerakhir = sekarang;
+    sedangProses = true;
+    siapkanAudio();
+
+    kirimKeServer(kode, waktuAktif())
+      .then(function (r) {
+        sedangProses = false;
+        waktuKodeTerakhir = Date.now();
+        if (r.unauthorized) { try { localStorage.removeItem('pin_absensi'); } catch (e) {} }
+        bunyi(r.status);
+        tampilHasil(r);
+        tambahRiwayat(r, kode);
+      })
+      .catch(function (err) {
+        sedangProses = false;
+        kodeTerakhir = '';   // izinkan coba ulang
+        bunyi('error');
+        tampilHasil({ status: 'error', message: 'Koneksi gagal: ' + (err && err.message ? err.message : err) });
+      });
+  }
+
+  // ====== KAMERA ======
+  const CONFIG = {
+    fps: 10,
+    qrbox: function (w, h) { const s = Math.floor(Math.min(w, h) * 0.75); return { width: s, height: s }; },
+    aspectRatio: 1.0
+  };
+
+  function buatScanner() {
+    const F = Html5QrcodeSupportedFormats;
+    return new Html5Qrcode('reader', {
+      formatsToSupport: [F.QR_CODE, F.CODE_128, F.CODE_39, F.EAN_13, F.EAN_8, F.UPC_A, F.ITF, F.CODABAR],
+      verbose: false
+    });
+  }
+
+  async function mulaiKamera() {
+    siapkanAudio();
+    $('btn-mulai').disabled = true;
+    try {
+      if (!scanner) scanner = buatScanner();
+      if (!daftarKamera.length) daftarKamera = await Html5Qrcode.getCameras();
+      if (!daftarKamera.length) throw new Error('Kamera tidak ditemukan');
+      // Pilih kamera belakang bila ada
+      if (idxKamera === 0) {
+        const i = daftarKamera.findIndex(c => /back|rear|belakang|environment/i.test(c.label));
+        if (i >= 0) idxKamera = i;
+      }
+      await scanner.start(daftarKamera[idxKamera].id, CONFIG, function (teks) { proses(teks); }, function () {});
+      kameraAktif = true;
+      $('placeholder').style.display = 'none';
+      $('btn-mulai').textContent = 'Hentikan Kamera';
+      $('btn-ganti').disabled = daftarKamera.length < 2;
+    } catch (e) {
+      tampilHasil({ status: 'error', message: 'Kamera gagal dibuka: ' + (e && e.message ? e.message : e) + '. Pastikan izin kamera diberikan.' });
+    } finally {
+      $('btn-mulai').disabled = false;
+    }
+  }
+
+  async function hentikanKamera() {
+    try { if (scanner && kameraAktif) await scanner.stop(); } catch (e) {}
+    kameraAktif = false;
+    $('placeholder').style.display = 'flex';
+    $('btn-mulai').textContent = 'Mulai Kamera';
+    $('btn-ganti').disabled = true;
+  }
+
+  $('btn-mulai').onclick = function () { kameraAktif ? hentikanKamera() : mulaiKamera(); };
+  $('btn-ganti').onclick = async function () {
+    if (!kameraAktif || daftarKamera.length < 2) return;
+    await hentikanKamera();
+    idxKamera = (idxKamera + 1) % daftarKamera.length;
+    mulaiKamera();
+  };
+
+  // ====== INPUT MANUAL ======
+  function kirimManual() {
+    const v = $('input-nis').value.trim();
+    if (!v) return;
+    kodeTerakhir = '';   // input manual selalu diproses
+    proses(v);
+    $('input-nis').value = '';
+  }
+  $('btn-kirim').onclick = kirimManual;
+  $('input-nis').addEventListener('keydown', function (e) { if (e.key === 'Enter') kirimManual(); });
+</script>
+</body>
+</html>
