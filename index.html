@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-  <title>Absensi Shalat</title>
+  <title>Presensi Kegiatan Keasramaan</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
     :root {
@@ -20,7 +20,7 @@
       background: linear-gradient(135deg, var(--hijau), var(--hijau-tua));
       color: #fff; padding: 14px 16px; text-align: center;
     }
-    header h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    header h1 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.25; }
     #jam { font-size: 26px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
     #tanggal { font-size: 13px; opacity: .85; }
     main { max-width: 520px; margin: 0 auto; padding: 12px; }
@@ -35,9 +35,9 @@
       border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--abu);
     }
     .mode button.aktif { background: var(--hijau); color: #fff; border-color: var(--hijau); }
-    .waktu-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .waktu-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
     .waktu-grid button {
-      padding: 10px 0; border: 1px solid var(--garis); background: #fff; border-radius: 10px;
+      padding: 10px 2px; border: 1px solid var(--garis); background: #fff; border-radius: 10px;
       font-size: 13px; font-weight: 600; color: var(--teks);
     }
     .waktu-grid button.aktif { background: #ccfbf1; border-color: var(--hijau); color: var(--hijau-tua); }
@@ -93,7 +93,7 @@
 </head>
 <body>
   <header>
-    <h1>Absensi Shalat Siswa</h1>
+    <h1>Presensi Kegiatan Keasramaan SRT 4 Kabupaten Bogor</h1>
     <div id="jam">--:--:--</div>
     <div id="tanggal"></div>
   </header>
@@ -101,17 +101,20 @@
   <main>
     <!-- Pilihan waktu shalat -->
     <section class="kartu">
-      <div class="label">Waktu Shalat</div>
+      <div class="label">Kegiatan</div>
       <div class="mode">
         <button id="mode-otomatis" class="aktif" type="button">Otomatis (jam)</button>
         <button id="mode-manual" type="button">Manual</button>
       </div>
       <div class="waktu-grid" id="waktu-grid">
         <button type="button" data-w="Subuh">Subuh</button>
+        <button type="button" data-w="Apel Pagi">Apel Pagi</button>
         <button type="button" data-w="Dzuhur">Dzuhur</button>
         <button type="button" data-w="Ashar">Ashar</button>
         <button type="button" data-w="Maghrib">Maghrib</button>
         <button type="button" data-w="Isya">Isya</button>
+        <button type="button" data-w="Kegiatan Keasramaan">Keasramaan</button>
+        <button type="button" data-w="Apel Malam">Apel Malam</button>
       </div>
       <div id="info-waktu">Absen untuk: <b id="waktu-terpilih">-</b></div>
     </section>
@@ -159,14 +162,18 @@
 <script>
   // ====== KONFIGURASI JADWAL OTOMATIS (sesuaikan dengan jadwal sekolah) ======
   // Format: batas awal dalam menit sejak 00:00. Dicek dari atas ke bawah, ambil yang pertama cocok.
-  // Contoh: sebelum 03:30 => Isya, 03:30-06:29 => Subuh, 06:30-14:59 => Dzuhur, dst.
+  // Contoh: 19.30-20.29 => Kegiatan Keasramaan, 20.30-21.30 => Apel Malam. Sesuaikan jamnya bila perlu.
   const JADWAL = [
-    { sampai: 3 * 60 + 30,  nama: 'Isya' },
-    { sampai: 6 * 60 + 30,  nama: 'Subuh' },
-    { sampai: 15 * 60,      nama: 'Dzuhur' },
-    { sampai: 17 * 60 + 30, nama: 'Ashar' },
-    { sampai: 18 * 60 + 45, nama: 'Maghrib' },
-    { sampai: 24 * 60,      nama: 'Isya' }
+    { sampai: 3 * 60 + 30,  nama: 'Isya' },                 // 00.00-03.29 (terlambat absen Isya)
+    { sampai: 5 * 60 + 30,  nama: 'Subuh' },                // 03.30-05.29
+    { sampai: 6 * 60 + 31,  nama: 'Apel Pagi' },            // 05.30-06.30
+    { sampai: 15 * 60,      nama: 'Dzuhur' },               // 06.31-14.59
+    { sampai: 17 * 60 + 30, nama: 'Ashar' },                // 15.00-17.29
+    { sampai: 18 * 60 + 45, nama: 'Maghrib' },              // 17.30-18.44
+    { sampai: 19 * 60 + 30, nama: 'Isya' },                 // 18.45-19.29
+    { sampai: 20 * 60 + 30, nama: 'Kegiatan Keasramaan' },  // 19.30-20.29
+    { sampai: 21 * 60 + 31, nama: 'Apel Malam' },           // 20.30-21.30
+    { sampai: 24 * 60,      nama: 'Isya' }                  // 21.31-23.59
   ];
   // URL Web App hasil Deploy Apps Script (berakhiran /exec)
   const API_URL = 'https://script.google.com/macros/s/AKfycbwn7XLi8G2Cew50rsRNUAoqHEtnLT9gS1xaEETfZctLtNH0DLPA2LA4pGNhfv0yhg9LdQ/exec';
@@ -313,10 +320,23 @@
     return pin;
   }
   function kirimKeServer(nis, waktu) {
-    return fetch(API_URL, {
-      method: 'POST',                       // tanpa header Content-Type agar tidak kena preflight CORS
-      body: JSON.stringify({ nis: nis, waktu: waktu, kunci: ambilPin() })
-    }).then(function (res) { return res.json(); });
+    // Dikirim lewat tag <script> (JSONP) agar tidak diblokir aturan CORS browser
+    return new Promise(function (resolve, reject) {
+      const cb = 'cb_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+      const s = document.createElement('script');
+      function bersih() { clearTimeout(timer); delete window[cb]; if (s.parentNode) s.parentNode.removeChild(s); }
+      const timer = setTimeout(function () {
+        bersih();
+        reject(new Error('tidak ada respons dari server (15 detik). Cek akses deployment "Siapa saja" dan pastikan Code.gs terbaru sudah di-deploy sebagai versi baru'));
+      }, 15000);
+      window[cb] = function (data) { bersih(); resolve(data); };
+      s.onerror = function () { bersih(); reject(new Error('API tidak bisa dimuat. Cek URL /exec dan koneksi internet')); };
+      s.src = API_URL + '?callback=' + cb +
+        '&nis=' + encodeURIComponent(nis) +
+        '&waktu=' + encodeURIComponent(waktu) +
+        '&kunci=' + encodeURIComponent(ambilPin());
+      document.head.appendChild(s);
+    });
   }
   function proses(kode) {
     kode = String(kode || '').trim();
